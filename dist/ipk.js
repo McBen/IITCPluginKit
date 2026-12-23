@@ -3,22 +3,26 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import process$1, { exit } from 'node:process';
 import fs from 'node:fs';
-import { exit } from 'node:process';
 import prompts from 'prompts';
+import ts from 'typescript';
 
 /**
  * trying to keep all the os and npm/yarn specific code in one place
  */
 /**
- * Gets the folder path where the iitcpluginkit package is located.
+ * Gets relative folder path where the iitcpluginkit package is located.
  * @returns The directory path of the iitcpluginkit package.
  */
 const getIPKFolder = () => {
+    // get path of "package.json"
     const rootdir = import.meta.resolve(`iitcpluginkit/package.json`);
-    // win32 have drive letter first; unix need root slash
+    // win32 have drive letter first; unix need root slash (also remove filename)
     const dirname = path.dirname(rootdir).replace(/^file:\/*/, isWIN32() ? "" : "/");
-    return dirname;
+    // get relative path
+    const res = path.relative(process$1.cwd(), dirname);
+    return res;
 };
 /**
  * Runs a script using npm_execpath with the provided arguments.
@@ -66,13 +70,13 @@ const runNpmCommand = async (args) => {
     });
 };
 const isWIN32 = () => {
-    return process.platform === "win32";
+    return process$1.platform === "win32";
 };
 const isNPM = () => {
-    return process.env.npm_execpath?.includes('npm') ?? false;
+    return process$1.env.npm_execpath?.includes('npm') ?? false;
 };
 const isYARN = () => {
-    return process.env.npm_execpath?.includes('yarn') ?? false;
+    return process$1.env.npm_execpath?.includes('yarn') ?? false;
 };
 
 const readConfig = (filename) => {
@@ -137,7 +141,9 @@ const readPluginConfig = () => {
     return readConfig(PLUGIN_CONFIG);
 };
 const createPluginConfig = (options) => {
+    const oldConfig = readPluginConfig();
     const pluginConfig = {
+        ...oldConfig, // keep settings we don't ask for (icon, ...)
         name: options.name,
         id: options.id,
         version: options.version,
@@ -145,9 +151,11 @@ const createPluginConfig = (options) => {
         description: options.description,
         author: options.author,
         entry: options.entry,
-        downloadURL: options.downloadURL,
+        downloadURL: options.downloadURL ?? oldConfig.downloadURL,
         minimize: options.minimize,
-        changelog: options.changelog ? "changelog.md" : "",
+        changelog: options.usechangelog ? oldConfig.changelog || "changelog.md" : "",
+        // an existing tsconfig is kept by init, so it might still need the migration
+        fileversion: fs.existsSync("tsconfig.json") ? oldConfig.fileversion : getIPKConfigVersion(),
     };
     fs.writeFileSync(PLUGIN_CONFIG, JSON.stringify(pluginConfig, undefined, 2));
 };
@@ -238,10 +246,27 @@ const createTSconfig = (targetDiretory, options) => {
     oldConfig.files = [options.entry];
     fs.writeFileSync("tsconfig.json", JSON.stringify(oldConfig, undefined, 2));
 };
+/** tsconfig files may contain comments and trailing commas */
+const readTSconfig = (filename) => {
+    const text = fs.readFileSync(filename, "utf8");
+    try {
+        return JSON.parse(text);
+    }
+    catch {
+        const { config, error } = ts.parseConfigFileTextToJson(filename, text);
+        if (error) {
+            throw new Error(`${filename}: ${ts.flattenDiagnosticMessageText(error.messageText, "\n")}`);
+        }
+        // comments get lost on writing
+        fs.copyFileSync(filename, filename + "_bak");
+        console.log(`Comments in ${filename} will be removed. Saved the original as ${filename}_bak`);
+        return config;
+    }
+};
 const updateTSconfigV6 = () => {
     if (!fs.existsSync("tsconfig.json"))
         return;
-    const oldConfig = readConfig("tsconfig.json");
+    const oldConfig = readTSconfig("tsconfig.json");
     // was wrong in old config
     oldConfig.types = undefined;
     oldConfig.compilerOptions = oldConfig.compilerOptions ?? {};
@@ -251,10 +276,11 @@ const updateTSconfigV6 = () => {
     oldConfig.compilerOptions.moduleResolution = "bundler";
     oldConfig.compilerOptions.rootDir = "./src";
     // types must now be explicitly included
-    oldConfig.compilerOptions.typeRoots = [
-        "./node_modules/@types",
-        "./node_modules/iitcpluginkit/types",
-    ];
+    oldConfig.compilerOptions.typeRoots = [...new Set([
+            "./node_modules/@types",
+            "./node_modules/iitcpluginkit/types",
+            ...(oldConfig.compilerOptions.typeRoots ?? []),
+        ])];
     oldConfig.compilerOptions.types = [
         "node",
         "jquery",
@@ -315,8 +341,9 @@ const commandInit = async () => {
     createTSconfig(getIPKFolder(), options);
     createAdditionalFiles(options);
     updatePackageJSON();
-    if (options.changelog && !fs.existsSync("changelog.md"))
-        fs.closeSync(fs.openSync("changelog.md", "w"));
+    const { changelog } = readPluginConfig();
+    if (changelog && !fs.existsSync(changelog))
+        fs.writeFileSync(changelog, "");
     if (!fs.existsSync(".gitignore"))
         fs.copyFileSync(path.join(getIPKFolder(), "templates/gitignore"), ".gitignore", fs.constants.COPYFILE_EXCL);
     if (options.eslint) {
@@ -377,13 +404,17 @@ const migrate = () => {
     updateConfigVersion(config);
 };
 
+/** webpack already printed the error: no stack dump, but report the failure to the caller */
+const buildFailed = () => {
+    process.exitCode = 1;
+};
 const commandBuildDEV = (argv) => {
     if (!isCurrentVersion())
         migrate();
     const myargs = ["webpack", "--config", getIPKFolder() + "/config/webpack.dev.js"];
     if (argv.watch)
         myargs.push("--watch");
-    void runScript(myargs).catch(() => { });
+    void runScript(myargs).catch(buildFailed);
 };
 const commandBuildPROD = (argv) => {
     if (!isCurrentVersion())
@@ -391,7 +422,7 @@ const commandBuildPROD = (argv) => {
     const myargs = ["webpack", "--config", getIPKFolder() + "/config/webpack.prod.js"];
     if (argv.watch)
         myargs.push("--watch");
-    void runScript(myargs);
+    void runScript(myargs).catch(buildFailed);
 };
 
 /**

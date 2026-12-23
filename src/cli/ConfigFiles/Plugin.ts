@@ -30,7 +30,9 @@ export const readPluginConfig = (): PluginConfig => {
 
 
 export const createPluginConfig = (options: UserOptions): void => {
+    const oldConfig = readPluginConfig();
     const pluginConfig: PluginConfig = {
+        ...oldConfig, // keep settings we don't ask for (icon, ...)
         name: options.name,
         id: options.id,
         version: options.version,
@@ -38,9 +40,11 @@ export const createPluginConfig = (options: UserOptions): void => {
         description: options.description,
         author: options.author,
         entry: options.entry,
-        downloadURL: options.downloadURL,
+        downloadURL: options.downloadURL ?? oldConfig.downloadURL,
         minimize: options.minimize,
-        changelog: options.changelog ? "changelog.md" : "",
+        changelog: options.usechangelog ? oldConfig.changelog || "changelog.md" : "",
+        // an existing tsconfig is kept by init, so it might still need the migration
+        fileversion: fs.existsSync("tsconfig.json") ? oldConfig.fileversion : getIPKConfigVersion(),
     };
 
     fs.writeFileSync(PLUGIN_CONFIG, JSON.stringify(pluginConfig, undefined, 2));

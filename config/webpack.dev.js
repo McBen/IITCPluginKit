@@ -1,9 +1,8 @@
 import { merge } from "webpack-merge";
 import path from "node:path";
-import fs from "node:fs";
-import url from "node:url";
 import dateFormat from "dateformat";
 import gitDescribe from "git-describe";
+import { applyUserConfig } from "./user-config.js";
 
 process.env.NODE_ENV = "development";
 
@@ -29,7 +28,7 @@ global.versionStringScript = function () {
 };
 
 const commonConfig = await import("./webpack.common.js");
-let develConfig = merge(commonConfig.default, {
+const develConfig = merge(commonConfig.default, {
   output: {
     filename: `${global.config.id || "myplugin"}.dev.user.js`,
     path: path.resolve(process.cwd(), "dist"),
@@ -38,32 +37,4 @@ let develConfig = merge(commonConfig.default, {
   },
 });
 
-try {
-  let userConfig;
-  const configfiles = ["webpack.config.cjs", "webpack.config.js"];
-  for (const name of configfiles) {
-    const pname = path.resolve(process.cwd(), name);
-    if (fs.existsSync(pname)) {
-      console.log(`loading user config ${name}`);
-      const __filename = url.fileURLToPath(import.meta.url);
-      const __dirname = path.dirname(__filename);
-      const relpath = path.relative(__dirname, pname).replace(/\\/g, "/");
-      userConfig = await import(relpath);
-      break;
-    }
-  }
-
-  if (typeof userConfig === "function") {
-    userConfig(develConfig);
-  } else {
-    if (userConfig) {
-      develConfig = merge(develConfig, userConfig.default);
-    }
-  }
-} catch (error) {
-  if (error.code !== "MODULE_NOT_FOUND") {
-    console.log(error);
-  }
-}
-
-export default develConfig;
+export default await applyUserConfig(develConfig);

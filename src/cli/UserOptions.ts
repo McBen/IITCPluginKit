@@ -19,7 +19,6 @@ export interface UserOptions {
     minimize: boolean;
     version?: string;
     downloadURL?: string;
-    changelog?: string;
 }
 
 

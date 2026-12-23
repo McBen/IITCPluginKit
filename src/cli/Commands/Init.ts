@@ -3,7 +3,7 @@ import path from "node:path";
 import { exit } from "node:process";
 import { getIPKFolder} from "../Run";
 import { getUserOptions, UserOptions } from "../UserOptions";
-import { createPluginConfig } from "../ConfigFiles/Plugin";
+import { createPluginConfig, readPluginConfig } from "../ConfigFiles/Plugin";
 import { createTSconfig, createAdditionalFiles} from "../ConfigFiles/TsConfig";
 import { addLinter, updatePackageJSON } from "../ConfigFiles/Package";
 
@@ -22,8 +22,9 @@ export const commandInit = async (): Promise<void> => {
     createAdditionalFiles(options);
     updatePackageJSON();
 
-    if (options.changelog && !fs.existsSync("changelog.md"))
-        fs.closeSync(fs.openSync("changelog.md", "w"));
+    const { changelog } = readPluginConfig();
+    if (changelog && !fs.existsSync(changelog))
+        fs.writeFileSync(changelog, "");
     if (!fs.existsSync(".gitignore"))
         fs.copyFileSync(
             path.join(getIPKFolder(), "templates/gitignore"),
