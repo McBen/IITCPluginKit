@@ -70,7 +70,8 @@
     "prepack": "npm run build",
     "build": "npm run build:ipk",
     "build:plugin": "tsc -d -p tsconfig_plugin.json",
-    "build:ipk": "rollup --config config/rollup.config.js"
+    "build:ipk": "rollup --config config/rollup.config.js",
+    "test": "node --test test/plugin.test.js"
   },
   "main": "dist/Plugin.js",
   "types": "dist/Plugin.d.ts"
