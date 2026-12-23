@@ -49,7 +49,8 @@ export class Project {
     );
     if (code !== 0) throw new Error(output);
 
-    for (const folder of [".bin", "@types"]) {
+    // webpack: the launchers in .bin use relative paths on windows
+    for (const folder of [".bin", "@types", "webpack"]) {
       fs.symlinkSync(
         path.join(ROOT, "node_modules", folder),
         this.path("node_modules", folder),
