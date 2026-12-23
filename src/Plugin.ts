@@ -11,6 +11,7 @@
 
     Plugin.Register(new myPlugin(), "myPlugin");
 */
+/* eslint-disable prefer-arrow-functions/prefer-arrow-functions, unicorn/no-global-object-property-assignment, @typescript-eslint/no-unsafe-call */
 import "../types/index.d.ts";
 
 export interface PluginInfo {

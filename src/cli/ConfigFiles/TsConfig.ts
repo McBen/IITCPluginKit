@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { readConfig } from "./Read";
 import { UserOptions } from "../UserOptions";
 import { getIPKFolder } from "../Run";
@@ -14,16 +15,35 @@ export const createTSconfig = (targetDiretory: string, options: UserOptions): vo
 }
 
 
+/** tsconfig files may contain comments and trailing commas */
+const readTSconfig = (filename: string): Record<string, any> => {
+    const text = fs.readFileSync(filename, "utf8");
+    try {
+        return JSON.parse(text) as Record<string, any>;
+    } catch {
+        const { config, error } = ts.parseConfigFileTextToJson(filename, text);
+        if (error) {
+            throw new Error(`${filename}: ${ts.flattenDiagnosticMessageText(error.messageText, "\n")}`);
+        }
+
+        // comments get lost on writing
+        fs.copyFileSync(filename, filename + "_bak");
+        console.log(`Comments in ${filename} will be removed. Saved the original as ${filename}_bak`);
+        return config as Record<string, any>;
+    }
+}
+
+
 export const updateTSconfigV6 = (): void => {
     if (!fs.existsSync("tsconfig.json")) return;
 
-    const oldConfig = readConfig("tsconfig.json");
+    const oldConfig = readTSconfig("tsconfig.json");
 
     // was wrong in old config
     oldConfig.types = undefined;
 
 
-    oldConfig.compilerOptions = oldConfig.compilerOptions ?? {};
+    oldConfig.compilerOptions ??= {};
     // update module and target to es2022
     oldConfig.compilerOptions.module = "es2022";
     oldConfig.compilerOptions.target = "es2022";
@@ -31,10 +51,11 @@ export const updateTSconfigV6 = (): void => {
     oldConfig.compilerOptions.rootDir = "./src";
 
     // types must now be explicitly included
-    oldConfig.compilerOptions.typeRoots = [
+    oldConfig.compilerOptions.typeRoots = [...new Set([
         "./node_modules/@types",
         "./node_modules/iitcpluginkit/types",
-    ];
+        ...(oldConfig.compilerOptions.typeRoots as string[] | undefined ?? []),
+    ])];
     oldConfig.compilerOptions.types = [
         "node",
         "jquery",
@@ -76,7 +97,7 @@ export const createAdditionalFiles = (options: UserOptions): void => {
         let contents = fs.readFileSync(path.join(getIPKFolder(), "templates", file), 'utf8');
 
         for (const [key, value] of replacements) {
-            contents = contents.replaceAll(`{${key}}`, value);
+            contents = contents.replaceAll(`{${key}}`, () => value);
         }
 
         fs.writeFileSync(file, contents);

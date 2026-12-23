@@ -92,6 +92,7 @@ const config = tseslint.config(
         "error",
         {
           case: "pascalCase",
+          checkDirectories: false,
           ignore: [
             ".*\\.d\\.ts$",
             "^index(\\.d)?\\.ts$",
@@ -117,6 +118,7 @@ const config = tseslint.config(
       "unicorn/no-array-for-each": "off",
       "unicorn/no-array-reduce": "off",
       "unicorn/no-lonely-if": "off", // we'll keep "if"s for readability
+      "unicorn/no-top-level-side-effects": "off", // plugins have to register themselves
       "unicorn/numeric-separators-style": "off",
       "unicorn/prefer-dom-node-append": "off",
       "unicorn/prefer-dom-node-remove": "off",

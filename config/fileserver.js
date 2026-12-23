@@ -64,7 +64,7 @@ var IndexPage = function (request, response) {
 
     // for mobile: intent://reswue.gitlab.io/iitc/reswue2.user.js#Intent;scheme=https;action=android.intent.action.VIEW;end;
     let linkDirect = meta["filename"];
-    let linkIntent = `intent://${localIP()}/${meta["filename"]}#Intent;scheme=https;action=android.intent.action.VIEW;end;`;
+    let linkIntent = `intent://${localIP()}/${meta["filename"]}#Intent;scheme=http;action=android.intent.action.VIEW;end;`;
     let link = isMobileClient() ? linkIntent : linkDirect;
 
     return `

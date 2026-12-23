@@ -123,10 +123,10 @@ $IITC_YELOW: #ffce00; /* create variables (postcss-simple-vars) */
 ```
 
 ## Webpack
-You can tweak or enhance used webpack config by creating a custom config.js in you project root directory.
+You can tweak or enhance used webpack config by creating a custom webpack.config.js in your project root directory.
 webpack.config.js
 ```javascript
-module.exports =  {
+export default {
     output: {
         filename: "megaplugin.user.js"
     }
@@ -134,7 +134,7 @@ module.exports =  {
 ```
 or as function: 
 ```javascript
-module.exports = function (config) { config.output.filename="megaplugin.user.js"; }`
+export default function (config) { config.output.filename = "megaplugin.user.js"; }
 ```
 
 ## plugin.json

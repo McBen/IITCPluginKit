@@ -32,16 +32,24 @@ export const addLinter = async (targetDirectory: string): Promise<void> => {
         "eslint-plugin-unicorn",
     ];
     console.log("Removing old linter packages (if any)...");
-    await removePackage(removeold).catch(() => console.log("No old linter packages to remove."));
+    try {
+        await removePackage(removeold);
+    } catch {
+        console.log("No old linter packages to remove.");
+    }
 
-    const args = [
+    // newer versions may not work with our config: use the ones we test with
+    const { devDependencies } = readConfig(path.join(targetDirectory, PACKAGEFILE));
+    const packages = [
         "@eslint/js",
         "eslint",
         "eslint-plugin-prefer-arrow-functions",
         "eslint-plugin-unicorn",
+        "globals",
         "typescript-eslint",
     ];
-    await addPackage(args, true);
+    // quotes: "^" is a special character in the windows shell
+    await addPackage(packages.map(name => `"${name}@${devDependencies[name]}"`), true);
 
     const config = readConfig(PACKAGEFILE);
     if (!config.type) {
@@ -53,10 +61,10 @@ export const addLinter = async (targetDirectory: string): Promise<void> => {
 
 export const updatePackageJSON = (): void => {
     const config = readConfig(PACKAGEFILE);
-    config.license = config.license ?? "Unlicense";
+    config.license ??= "Unlicense";
     config.type = "module";
 
-    config.scripts = config.scripts ?? {};
+    config.scripts ??= {};
     config.scripts.build = "yarn build:dev";
     config.scripts["build:dev"] = "yarn ipk build:dev";
     config.scripts["build:prod"] = "yarn ipk build:prod";

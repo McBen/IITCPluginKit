@@ -3,22 +3,22 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import process$1, { exit } from 'node:process';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-import { exit } from 'node:process';
 import prompts from 'prompts';
+import ts from 'typescript';
 
 /**
  * trying to keep all the os and npm/yarn specific code in one place
  */
 /**
- * Gets the folder path where the iitcpluginkit package is located.
+ * Gets relative folder path where the iitcpluginkit package is located.
  * @returns The directory path of the iitcpluginkit package.
  */
 const getIPKFolder = () => {
-    const rootdir = import.meta.resolve(`iitcpluginkit/package.json`);
-    // win32 have drive letter first; unix need root slash
-    const dirname = path.dirname(rootdir).replace(/^file:\/*/, isWIN32() ? "" : "/");
-    return dirname;
+    const packageFile = fileURLToPath(import.meta.resolve("iitcpluginkit/package.json"));
+    return path.relative(process$1.cwd(), path.dirname(packageFile));
 };
 /**
  * Runs a script using npm_execpath with the provided arguments.
@@ -29,50 +29,43 @@ const getIPKFolder = () => {
 const runScript = async (args) => {
     return runNpmCommand(["run", ...args]);
 };
-const addPackage = async (packages, development = false) => {
+const addPackage = async (packages, isDevelopment = false) => {
     if (isYARN()) {
-        return runNpmCommand([development ? "add -D" : "add", ...packages]);
+        return runNpmCommand([isDevelopment ? "add -D" : "add", ...packages]);
     }
-    else if (isNPM()) {
-        return runNpmCommand([development ? "install -D" : "install", ...packages]);
+    if (isNPM()) {
+        return runNpmCommand([isDevelopment ? "install -D" : "install", ...packages]);
     }
-    else {
-        throw new Error("Unsupported package manager. Only npm and yarn are supported.");
-    }
+    throw new Error("Unsupported package manager. Only npm and yarn are supported.");
 };
 const removePackage = async (packages) => {
     if (isYARN()) {
         return runNpmCommand(["remove", ...packages]);
     }
-    else if (isNPM()) {
+    if (isNPM()) {
         return runNpmCommand(["uninstall", ...packages]);
     }
-    else {
-        throw new Error("Unsupported package manager. Only npm and yarn are supported.");
-    }
+    throw new Error("Unsupported package manager. Only npm and yarn are supported.");
 };
 const runNpmCommand = async (args) => {
     return new Promise((resolve, reject) => {
-        const cmdLine = [isYARN() ? "yarn" : "npm", ...args].join(" ");
-        const proc = spawn(cmdLine, { stdio: "inherit", shell: true });
+        const commandLine = [isYARN() ? "yarn" : "npm", ...args].join(" ");
+        const proc = spawn(commandLine, { stdio: "inherit", shell: true });
         proc.on("close", code => {
             if (code === 0) {
                 resolve(code);
             }
             else {
-                reject(new Error(`command failed ${cmdLine}`));
+                reject(new Error(`command failed ${commandLine}`));
             }
         });
     });
 };
-const isWIN32 = () => {
-    return process.platform === "win32";
-};
 const isNPM = () => {
-    return process.env.npm_execpath?.includes('npm') ?? false;
+    return process$1.env.npm_execpath?.includes('npm') ?? false;
 };
 const isYARN = () => {
-    return process.env.npm_execpath?.includes('yarn') ?? false;
+    return process$1.env.npm_execpath?.includes('yarn') ?? false;
 };
 
 const readConfig = (filename) => {
@@ -104,15 +97,24 @@ const addLinter = async (targetDirectory) => {
         "eslint-plugin-unicorn",
     ];
     console.log("Removing old linter packages (if any)...");
-    await removePackage(removeold).catch(() => console.log("No old linter packages to remove."));
-    const args = [
+    try {
+        await removePackage(removeold);
+    }
+    catch {
+        console.log("No old linter packages to remove.");
+    }
+    // newer versions may not work with our config: use the ones we test with
+    const { devDependencies } = readConfig(path.join(targetDirectory, PACKAGEFILE));
+    const packages = [
         "@eslint/js",
         "eslint",
         "eslint-plugin-prefer-arrow-functions",
         "eslint-plugin-unicorn",
+        "globals",
         "typescript-eslint",
     ];
-    await addPackage(args, true);
+    // quotes: "^" is a special character in the windows shell
+    await addPackage(packages.map(name => `"${name}@${devDependencies[name]}"`), true);
     const config = readConfig(PACKAGEFILE);
     if (!config.type) {
         config.type = "module";
@@ -121,9 +123,9 @@ const addLinter = async (targetDirectory) => {
 };
 const updatePackageJSON = () => {
     const config = readConfig(PACKAGEFILE);
-    config.license = config.license ?? "Unlicense";
+    config.license ??= "Unlicense";
     config.type = "module";
-    config.scripts = config.scripts ?? {};
+    config.scripts ??= {};
     config.scripts.build = "yarn build:dev";
     config.scripts["build:dev"] = "yarn ipk build:dev";
     config.scripts["build:prod"] = "yarn ipk build:prod";
@@ -137,7 +139,9 @@ const readPluginConfig = () => {
     return readConfig(PLUGIN_CONFIG);
 };
 const createPluginConfig = (options) => {
+    const oldConfig = readPluginConfig();
     const pluginConfig = {
+        ...oldConfig, // keep settings we don't ask for (icon, ...)
         name: options.name,
         id: options.id,
         version: options.version,
@@ -145,9 +149,11 @@ const createPluginConfig = (options) => {
         description: options.description,
         author: options.author,
         entry: options.entry,
-        downloadURL: options.downloadURL,
+        downloadURL: options.downloadURL ?? oldConfig.downloadURL,
         minimize: options.minimize,
-        changelog: options.changelog ? "changelog.md" : "",
+        changelog: options.usechangelog ? oldConfig.changelog || "changelog.md" : "",
+        // an existing tsconfig is kept by init, so it might still need the migration
+        fileversion: fs.existsSync("tsconfig.json") ? oldConfig.fileversion : getIPKConfigVersion(),
     };
     fs.writeFileSync(PLUGIN_CONFIG, JSON.stringify(pluginConfig, undefined, 2));
 };
@@ -190,10 +196,10 @@ const getUserOptions = async () => {
         "Info",
         "Layer",
         "Map Tiles",
+        "Misc",
         "Portal Info",
         "Tweaks",
-        "Misc",
-    ].sort();
+    ];
     const options = await prompts([
         { name: "name", type: "text", message: "Plugin name?", initial: oldConfig.name ?? packageConfig.name ?? folder_fixed_case },
         {
@@ -214,7 +220,7 @@ const getUserOptions = async () => {
         options.entry = "src/" + options.entry;
     if (!options.entry.endsWith(".ts"))
         options.entry += ".ts";
-    options.name = options.name || "MyPlugin";
+    options.name ||= "MyPlugin";
     const id = options.name.replace(/^iitc.?plugin[_:\s]+/i, "");
     options.classname = name2class(id);
     options.id = "iitc_plugin_" + name2class(id);
@@ -238,23 +244,41 @@ const createTSconfig = (targetDiretory, options) => {
     oldConfig.files = [options.entry];
     fs.writeFileSync("tsconfig.json", JSON.stringify(oldConfig, undefined, 2));
 };
+/** tsconfig files may contain comments and trailing commas */
+const readTSconfig = (filename) => {
+    const text = fs.readFileSync(filename, "utf8");
+    try {
+        return JSON.parse(text);
+    }
+    catch {
+        const { config, error } = ts.parseConfigFileTextToJson(filename, text);
+        if (error) {
+            throw new Error(`${filename}: ${ts.flattenDiagnosticMessageText(error.messageText, "\n")}`);
+        }
+        // comments get lost on writing
+        fs.copyFileSync(filename, filename + "_bak");
+        console.log(`Comments in ${filename} will be removed. Saved the original as ${filename}_bak`);
+        return config;
+    }
+};
 const updateTSconfigV6 = () => {
     if (!fs.existsSync("tsconfig.json"))
         return;
-    const oldConfig = readConfig("tsconfig.json");
+    const oldConfig = readTSconfig("tsconfig.json");
     // was wrong in old config
     oldConfig.types = undefined;
-    oldConfig.compilerOptions = oldConfig.compilerOptions ?? {};
+    oldConfig.compilerOptions ??= {};
     // update module and target to es2022
     oldConfig.compilerOptions.module = "es2022";
     oldConfig.compilerOptions.target = "es2022";
     oldConfig.compilerOptions.moduleResolution = "bundler";
     oldConfig.compilerOptions.rootDir = "./src";
     // types must now be explicitly included
-    oldConfig.compilerOptions.typeRoots = [
-        "./node_modules/@types",
-        "./node_modules/iitcpluginkit/types",
-    ];
+    oldConfig.compilerOptions.typeRoots = [...new Set([
+            "./node_modules/@types",
+            "./node_modules/iitcpluginkit/types",
+            ...(oldConfig.compilerOptions.typeRoots ?? []),
+        ])];
     oldConfig.compilerOptions.types = [
         "node",
         "jquery",
@@ -298,25 +322,30 @@ const createAdditionalFiles = (options) => {
             continue;
         let contents = fs.readFileSync(path.join(getIPKFolder(), "templates", file), 'utf8');
         for (const [key, value] of replacements) {
-            contents = contents.replaceAll(`{${key}}`, value);
+            contents = contents.replaceAll(`{${key}}`, () => value);
         }
         fs.writeFileSync(file, contents);
     }
 };
 
 const commandInit = async () => {
-    const options = await getUserOptions().catch(() => {
+    let options;
+    try {
+        options = await getUserOptions();
+    }
+    catch {
         console.log("Aborted");
         exit();
-    });
+    }
     fs.mkdirSync("src", { recursive: true });
     createPluginConfig(options);
     createTemplate(options);
     createTSconfig(getIPKFolder(), options);
     createAdditionalFiles(options);
     updatePackageJSON();
-    if (options.changelog && !fs.existsSync("changelog.md"))
-        fs.closeSync(fs.openSync("changelog.md", "w"));
+    const { changelog } = readPluginConfig();
+    if (changelog && !fs.existsSync(changelog))
+        fs.writeFileSync(changelog, "");
     if (!fs.existsSync(".gitignore"))
         fs.copyFileSync(path.join(getIPKFolder(), "templates/gitignore"), ".gitignore", fs.constants.COPYFILE_EXCL);
     if (options.eslint) {
@@ -334,7 +363,7 @@ const createTemplate = (options) => {
     else {
         temporary = temporary.replace(/<css>[\s\S]*<\/css>/gm, "");
     }
-    temporary = temporary.replace(/<classname>/g, options.classname);
+    temporary = temporary.replace(/<classname>/g, () => options.classname);
     fs.writeFileSync(options.entry, temporary);
     if (options.css && !fs.existsSync("src/styles.css")) {
         fs.writeFileSync("src/styles.css", "");
@@ -377,13 +406,17 @@ const migrate = () => {
     updateConfigVersion(config);
 };
 
+/** webpack already printed the error: no stack dump, but report the failure to the caller */
+const buildFailed = () => {
+    process.exitCode = 1;
+};
 const commandBuildDEV = (argv) => {
     if (!isCurrentVersion())
         migrate();
     const myargs = ["webpack", "--config", getIPKFolder() + "/config/webpack.dev.js"];
     if (argv.watch)
         myargs.push("--watch");
-    void runScript(myargs).catch(() => { });
+    void runScript(myargs).catch(buildFailed);
 };
 const commandBuildPROD = (argv) => {
     if (!isCurrentVersion())
@@ -391,7 +424,7 @@ const commandBuildPROD = (argv) => {
     const myargs = ["webpack", "--config", getIPKFolder() + "/config/webpack.prod.js"];
     if (argv.watch)
         myargs.push("--watch");
-    void runScript(myargs);
+    void runScript(myargs).catch(buildFailed);
 };
 
 /**

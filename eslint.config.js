@@ -96,16 +96,18 @@ const config = tseslint.config(
         "error",
         {
           case: "pascalCase",
+          checkDirectories: false,
           ignore: [
             ".*\\.d\\.ts$",
             "^index(\\.d)?\\.ts$",
             "^API.*",
+            "^ipk\\.ts$",
             "\\.schema(\\.ts)?",
             "\\.spec\\.ts$",
           ],
         },
       ],
-      "unicorn/prevent-abbreviations": [
+      "unicorn/name-replacements": [
         "error",
         {
           replacements: {
@@ -124,6 +126,7 @@ const config = tseslint.config(
       "unicorn/numeric-separators-style": "off",
       "unicorn/prefer-dom-node-append": "off",
       "unicorn/prefer-dom-node-remove": "off",
+      "unicorn/prefer-global-this": "off",
       "unicorn/prefer-number-properties": "off",
       "unicorn/prefer-query-selector": "off", // nah, just not my style
       "unicorn/prefer-string-raw": "off",
