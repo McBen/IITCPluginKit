@@ -128,6 +128,40 @@ export class Project {
       .output;
   }
 
+  /**
+   * run "yarn ipk init:linter" without downloading anything
+   * @returns the result and the arguments of all yarn calls
+   */
+  initLinter() {
+    const bin = this.path("fake-bin");
+    const log = this.path("yarn-calls.txt");
+    fs.mkdirSync(bin);
+    const script = path.join(bin, "yarn.cjs");
+    fs.writeFileSync(
+      script,
+      `require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + "\\n");`,
+    );
+    fs.writeFileSync(
+      path.join(bin, "yarn"),
+      `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    fs.writeFileSync(
+      path.join(bin, "yarn.cmd"),
+      `@"${process.execPath}" "${script}" %*\r\n`,
+    );
+
+    // windows: the name of the variable is "Path"
+    const pathName =
+      Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ??
+      "PATH";
+    const result = this.ipk(["init:linter"], {
+      env: { [pathName]: bin + path.delimiter + process.env[pathName] },
+    });
+    const calls = fs.readFileSync(log, "utf8").trim().split("\n");
+    return { ...result, calls: calls.map((line) => JSON.parse(line)) };
+  }
+
   /** run "yarn start", the caller has to kill the returned process */
   async startServer(port) {
     const server = spawn(

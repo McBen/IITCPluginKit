@@ -169,6 +169,30 @@ test("migrate accepts comments in tsconfig.json", () => {
   assert.equal(compilerOptions.target, "es2022");
 });
 
+test("init:linter installs the versions the kit is tested with", () => {
+  const project = newPlugin("linter");
+  const result = project.initLinter();
+  succeeded(result);
+
+  const [command, flag, ...packages] = result.calls.at(-1);
+  assert.deepEqual([command, flag], ["add", "-D"]);
+
+  const { devDependencies } = project.readJSON(
+    "node_modules/iitcpluginkit/package.json",
+  );
+  const imports = [
+    ...project.read("eslint.config.js").matchAll(/^import .* from "(.+)";$/gm),
+  ].map((match) => match[1]);
+  assert.ok(imports.length > 0);
+  for (const name of imports) {
+    assert.ok(devDependencies[name], `${name} is not a devDependency`);
+    assert.ok(
+      packages.includes(`${name}@${devDependencies[name]}`),
+      `${name} is not installed: ${packages.join(" ")}`,
+    );
+  }
+});
+
 test("the project path can contain spaces", () => {
   const project = newPlugin("with some spaces");
   succeeded(project.ipk(["build:dev"]));
