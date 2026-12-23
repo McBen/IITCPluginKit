@@ -1,4 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -55,7 +56,7 @@ export class Project {
         "junction",
       );
     }
-    this.writeJSON("package.json", { name, version: "1.0.0" });
+    this.writeJSON("package.json", { name: "my-plugin", version: "1.0.0" });
   }
 
   path(...parts) {
@@ -113,6 +114,17 @@ export class Project {
       nodeOptions: ["--import", pathToFileURL(preload).href],
       env: { IPK_ANSWERS: JSON.stringify(answers) },
     });
+  }
+
+  /** run "yarn start", the caller has to kill the returned process */
+  async startServer(port) {
+    const server = spawn(
+      process.execPath,
+      [path.join(KIT, "config", "fileserver.js"), "-p", String(port)],
+      { cwd: this.directory, stdio: ["ignore", "pipe", "inherit"] },
+    );
+    await once(server.stdout, "data");
+    return server;
   }
 
   /** @returns {string[]} the reported type errors */

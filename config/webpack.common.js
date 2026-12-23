@@ -69,7 +69,8 @@ export default {
   mode: process.env.NODE_ENV,
 
   watchOptions: {
-    poll: true,
+    poll: 500,
+    ignored: /node_modules/,
   },
   module: {
     rules: [
@@ -125,6 +126,7 @@ export default {
       afterOptimizations: true,
     }),
     new gmbanner({
+      banner: config.banner,
       name: config.name || "MyPlugin",
       id: config.id,
       category: config.category || "Misc",

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 /**
  * trying to keep all the os and npm/yarn specific code in one place
@@ -11,15 +12,8 @@ import process from "node:process";
  * @returns The directory path of the iitcpluginkit package.
  */
 export const getIPKFolder = (): string => {
-    // get path of "package.json"
-    const rootdir = import.meta.resolve(`iitcpluginkit/package.json`);
-
-    // win32 have drive letter first; unix need root slash (also remove filename)
-    const dirname = path.dirname(rootdir).replace(/^file:\/*/, isWIN32() ? "" : "/");
-
-    // get relative path
-    const res = path.relative(process.cwd(), dirname);
-    return res;
+    const packageFile = fileURLToPath(import.meta.resolve("iitcpluginkit/package.json"));
+    return path.relative(process.cwd(), path.dirname(packageFile));
 }
 
 export const getIPKFolderAbsolute = (): string => {
@@ -39,46 +33,42 @@ export const runScript = async (args: string[]): Promise<number> => {
     return runNpmCommand(["run", ...args]);
 }
 
-export const addPackage = async (packages: string[], development: boolean = false): Promise<number> => {
+export const addPackage = async (packages: string[], isDevelopment: boolean = false): Promise<number> => {
     if (isYARN()) {
-        return runNpmCommand([development ? "add -D" : "add", ...packages]);
-    } else if (isNPM()) {
-        return runNpmCommand([development ? "install -D" : "install", ...packages]);
-    } else {
-        throw new Error("Unsupported package manager. Only npm and yarn are supported.");
+        return runNpmCommand([isDevelopment ? "add -D" : "add", ...packages]);
     }
+    if (isNPM()) {
+        return runNpmCommand([isDevelopment ? "install -D" : "install", ...packages]);
+    }
+    throw new Error("Unsupported package manager. Only npm and yarn are supported.");
 }
 
 
 export const removePackage = async (packages: string[]): Promise<number> => {
     if (isYARN()) {
         return runNpmCommand(["remove", ...packages]);
-    } else if (isNPM()) {
-        return runNpmCommand(["uninstall", ...packages]);
-    } else {
-        throw new Error("Unsupported package manager. Only npm and yarn are supported.");
     }
+    if (isNPM()) {
+        return runNpmCommand(["uninstall", ...packages]);
+    }
+    throw new Error("Unsupported package manager. Only npm and yarn are supported.");
 }
 
 
 const runNpmCommand = async (args: string[]): Promise<number> => {
     return new Promise((resolve, reject) => {
-        const cmdLine = [isYARN() ? "yarn" : "npm", ...args].join(" ");
-        const proc = spawn(cmdLine, { stdio: "inherit", shell: true });
+        const commandLine = [isYARN() ? "yarn" : "npm", ...args].join(" ");
+        const proc = spawn(commandLine, { stdio: "inherit", shell: true });
         proc.on("close", code => {
             if (code === 0) {
                 resolve(code)
             } else {
-                reject(new Error(`command failed ${cmdLine}`));
+                reject(new Error(`command failed ${commandLine}`));
             }
         });
     });
 }
 
-
-const isWIN32 = (): boolean => {
-    return process.platform === "win32";
-}
 
 const isNPM = (): boolean => {
     return process.env.npm_execpath?.includes('npm') ?? false;

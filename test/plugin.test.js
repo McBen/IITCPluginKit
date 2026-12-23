@@ -165,6 +165,44 @@ test("migrate accepts comments in tsconfig.json", () => {
   assert.equal(compilerOptions.target, "es2022");
 });
 
+test("the project path can contain spaces", () => {
+  const project = newPlugin("with some spaces");
+  succeeded(project.ipk(["build:dev"]));
+  checkUserscript(project.read(DEV_FILE));
+});
+
+test("the banner is on top of the userscript", () => {
+  const project = newPlugin("banner");
+  const config = project.readJSON("plugin.json");
+  project.writeJSON("plugin.json", { ...config, banner: "// my banner" });
+  succeeded(project.ipk(["build:prod"]));
+  assert.match(project.read(PROD_FILE), /^\/\/ my banner\n\/\/ ==UserScript==/);
+});
+
+test("the fileserver has install links for desktop and android", async () => {
+  const project = newPlugin("fileserver");
+  succeeded(project.ipk(["build:dev"]));
+
+  const port = 18_100;
+  const server = await project.startServer(port);
+  try {
+    const getLink = async (userAgent) => {
+      const response = await fetch(`http://localhost:${port}/`, {
+        headers: { "user-agent": userAgent },
+      });
+      return /<a href='([^']+)'/.exec(await response.text())[1];
+    };
+    assert.equal(await getLink("Desktop"), "iitc_plugin_My_Test.dev.user.js");
+    // the server does not support https
+    assert.match(
+      await getLink("Android"),
+      /^intent:\/\/[^/]+:18100\/iitc_plugin_My_Test\.dev\.user\.js#Intent;scheme=http;/,
+    );
+  } finally {
+    server.kill();
+  }
+});
+
 test("all referenced type files exist", () => {
   const errors = newPlugin("type-files").typecheck();
   assert.deepEqual(errors.filter((line) => line.includes("TS6053")), []);
