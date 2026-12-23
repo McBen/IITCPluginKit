@@ -43,10 +43,10 @@ export const getUserOptions = async (): Promise<UserOptions> => {
         "Info",
         "Layer",
         "Map Tiles",
+        "Misc",
         "Portal Info",
         "Tweaks",
-        "Misc",
-    ].sort();
+    ];
 
     const options = await prompts([
         { name: "name", type: "text", message: "Plugin name?", initial: oldConfig.name ?? packageConfig.name ?? folder_fixed_case },
@@ -69,7 +69,7 @@ export const getUserOptions = async (): Promise<UserOptions> => {
     if (!options.entry.endsWith(".ts")) options.entry += ".ts";
 
 
-    options.name = options.name || "MyPlugin";
+    options.name ||= "MyPlugin";
     const id = options.name.replace(/^iitc.?plugin[_:\s]+/i, "");
     options.classname = name2class(id);
     options.id = "iitc_plugin_" + name2class(id);

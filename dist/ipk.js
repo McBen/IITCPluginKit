@@ -97,7 +97,12 @@ const addLinter = async (targetDirectory) => {
         "eslint-plugin-unicorn",
     ];
     console.log("Removing old linter packages (if any)...");
-    await removePackage(removeold).catch(() => console.log("No old linter packages to remove."));
+    try {
+        await removePackage(removeold);
+    }
+    catch {
+        console.log("No old linter packages to remove.");
+    }
     const args = [
         "@eslint/js",
         "eslint",
@@ -114,9 +119,9 @@ const addLinter = async (targetDirectory) => {
 };
 const updatePackageJSON = () => {
     const config = readConfig(PACKAGEFILE);
-    config.license = config.license ?? "Unlicense";
+    config.license ??= "Unlicense";
     config.type = "module";
-    config.scripts = config.scripts ?? {};
+    config.scripts ??= {};
     config.scripts.build = "yarn build:dev";
     config.scripts["build:dev"] = "yarn ipk build:dev";
     config.scripts["build:prod"] = "yarn ipk build:prod";
@@ -187,10 +192,10 @@ const getUserOptions = async () => {
         "Info",
         "Layer",
         "Map Tiles",
+        "Misc",
         "Portal Info",
         "Tweaks",
-        "Misc",
-    ].sort();
+    ];
     const options = await prompts([
         { name: "name", type: "text", message: "Plugin name?", initial: oldConfig.name ?? packageConfig.name ?? folder_fixed_case },
         {
@@ -211,7 +216,7 @@ const getUserOptions = async () => {
         options.entry = "src/" + options.entry;
     if (!options.entry.endsWith(".ts"))
         options.entry += ".ts";
-    options.name = options.name || "MyPlugin";
+    options.name ||= "MyPlugin";
     const id = options.name.replace(/^iitc.?plugin[_:\s]+/i, "");
     options.classname = name2class(id);
     options.id = "iitc_plugin_" + name2class(id);
@@ -258,7 +263,7 @@ const updateTSconfigV6 = () => {
     const oldConfig = readTSconfig("tsconfig.json");
     // was wrong in old config
     oldConfig.types = undefined;
-    oldConfig.compilerOptions = oldConfig.compilerOptions ?? {};
+    oldConfig.compilerOptions ??= {};
     // update module and target to es2022
     oldConfig.compilerOptions.module = "es2022";
     oldConfig.compilerOptions.target = "es2022";
@@ -313,17 +318,21 @@ const createAdditionalFiles = (options) => {
             continue;
         let contents = fs.readFileSync(path.join(getIPKFolder(), "templates", file), 'utf8');
         for (const [key, value] of replacements) {
-            contents = contents.replaceAll(`{${key}}`, value);
+            contents = contents.replaceAll(`{${key}}`, () => value);
         }
         fs.writeFileSync(file, contents);
     }
 };
 
 const commandInit = async () => {
-    const options = await getUserOptions().catch(() => {
+    let options;
+    try {
+        options = await getUserOptions();
+    }
+    catch {
         console.log("Aborted");
         exit();
-    });
+    }
     fs.mkdirSync("src", { recursive: true });
     createPluginConfig(options);
     createTemplate(options);
@@ -350,7 +359,7 @@ const createTemplate = (options) => {
     else {
         temporary = temporary.replace(/<css>[\s\S]*<\/css>/gm, "");
     }
-    temporary = temporary.replace(/<classname>/g, options.classname);
+    temporary = temporary.replace(/<classname>/g, () => options.classname);
     fs.writeFileSync(options.entry, temporary);
     if (options.css && !fs.existsSync("src/styles.css")) {
         fs.writeFileSync("src/styles.css", "");

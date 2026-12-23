@@ -71,6 +71,7 @@
     "build": "npm run build:ipk",
     "build:plugin": "tsc -d -p tsconfig_plugin.json",
     "build:ipk": "rollup --config config/rollup.config.js",
+    "lint": "eslint src",
     "test": "node --test test/plugin.test.js"
   },
   "main": "dist/Plugin.js",

@@ -116,6 +116,17 @@ export class Project {
     });
   }
 
+  /** @returns {string} the reported problems, empty if there are none */
+  lint() {
+    fs.copyFileSync(
+      path.join(ROOT, "templates", "eslint.config.js"),
+      this.path("eslint.config.js"),
+    );
+    const eslint = path.join(ROOT, "node_modules", "eslint", "bin", "eslint.js");
+    return run(process.execPath, [eslint, "src"], { cwd: this.directory })
+      .output;
+  }
+
   /** run "yarn start", the caller has to kill the returned process */
   async startServer(port) {
     const server = spawn(

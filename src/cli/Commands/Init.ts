@@ -10,10 +10,13 @@ import { addLinter, updatePackageJSON } from "../ConfigFiles/Package";
 
 export const commandInit = async (): Promise<void> => {
 
-    const options = await getUserOptions().catch(() => {
+    let options: UserOptions;
+    try {
+        options = await getUserOptions();
+    } catch {
         console.log("Aborted");
         exit();
-    });
+    }
 
     fs.mkdirSync("src", { recursive: true });
     createPluginConfig(options);
@@ -50,7 +53,7 @@ const createTemplate = (options: UserOptions): void =>  {
         temporary = temporary.replace(/<css>[\s\S]*<\/css>/gm, "");
     }
 
-    temporary = temporary.replace(/<classname>/g, options.classname);
+    temporary = temporary.replace(/<classname>/g, () => options.classname);
 
     fs.writeFileSync(options.entry, temporary);
 

@@ -32,7 +32,11 @@ export const addLinter = async (targetDirectory: string): Promise<void> => {
         "eslint-plugin-unicorn",
     ];
     console.log("Removing old linter packages (if any)...");
-    await removePackage(removeold).catch(() => console.log("No old linter packages to remove."));
+    try {
+        await removePackage(removeold);
+    } catch {
+        console.log("No old linter packages to remove.");
+    }
 
     const args = [
         "@eslint/js",
@@ -53,10 +57,10 @@ export const addLinter = async (targetDirectory: string): Promise<void> => {
 
 export const updatePackageJSON = (): void => {
     const config = readConfig(PACKAGEFILE);
-    config.license = config.license ?? "Unlicense";
+    config.license ??= "Unlicense";
     config.type = "module";
 
-    config.scripts = config.scripts ?? {};
+    config.scripts ??= {};
     config.scripts.build = "yarn build:dev";
     config.scripts["build:dev"] = "yarn ipk build:dev";
     config.scripts["build:prod"] = "yarn ipk build:prod";

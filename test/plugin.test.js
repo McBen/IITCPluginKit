@@ -80,6 +80,10 @@ describe("new plugin", () => {
     const errors = project.typecheck();
     assert.deepEqual(errors.filter((line) => line.startsWith("src/")), []);
   });
+
+  test("the generated source passes the generated ESLint config", () => {
+    assert.equal(project.lint(), "");
+  });
 });
 
 test("build:prod fails on type errors", () => {

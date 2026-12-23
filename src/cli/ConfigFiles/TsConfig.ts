@@ -43,7 +43,7 @@ export const updateTSconfigV6 = (): void => {
     oldConfig.types = undefined;
 
 
-    oldConfig.compilerOptions = oldConfig.compilerOptions ?? {};
+    oldConfig.compilerOptions ??= {};
     // update module and target to es2022
     oldConfig.compilerOptions.module = "es2022";
     oldConfig.compilerOptions.target = "es2022";
@@ -97,7 +97,7 @@ export const createAdditionalFiles = (options: UserOptions): void => {
         let contents = fs.readFileSync(path.join(getIPKFolder(), "templates", file), 'utf8');
 
         for (const [key, value] of replacements) {
-            contents = contents.replaceAll(`{${key}}`, value);
+            contents = contents.replaceAll(`{${key}}`, () => value);
         }
 
         fs.writeFileSync(file, contents);
